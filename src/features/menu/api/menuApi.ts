@@ -21,7 +21,11 @@ export interface MenuItemPayload {
   is_available: boolean;
   variants?: VariantPayload[];
   image?: File | null | string;
-  // 🌟 banner_image removed entirely
+  image_position?: string;
+  image_zoom?: number | string;
+  banner_image?: File | null | string;
+  banner_image_position?: string;
+  banner_image_zoom?: number | string;
 }
 
 const buildFormData = (data: Partial<MenuItemPayload>) => {
@@ -47,7 +51,11 @@ const buildFormData = (data: Partial<MenuItemPayload>) => {
   }
 
   if (data.image instanceof File) formData.append("image", data.image);
-  // 🌟 banner_image appender removed from here
+  if (data.image_position !== undefined) formData.append("image_position", data.image_position);
+  if (data.image_zoom !== undefined && data.image_zoom !== null) formData.append("image_zoom", String(data.image_zoom));
+  if (data.banner_image instanceof File) formData.append("banner_image", data.banner_image);
+  if (data.banner_image_position !== undefined) formData.append("banner_image_position", data.banner_image_position);
+  if (data.banner_image_zoom !== undefined && data.banner_image_zoom !== null) formData.append("banner_image_zoom", String(data.banner_image_zoom));
 
   return formData;
 };
@@ -70,11 +78,16 @@ export const createMenuItemApi = async (data: MenuItemPayload) => {
 // ✏️ Update Menu Item
 export const updateMenuItemApi = async (id: number | string, data: Partial<MenuItemPayload>) => {
   // പുതിയ ഫോട്ടോ അപ്‌ലോഡ് ചെയ്തിട്ടില്ലെങ്കിൽ direct JSON അയക്കുക (വേരിയന്റുകൾ string ആവാതെ array ആയിത്തന്നെ സെർവറിലേക്ക് പോകും)
-  if (!(data.image instanceof File)) {
+  const hasNewFile = data.image instanceof File || data.banner_image instanceof File;
+  if (!hasNewFile) {
     const payload: any = { ...data };
     delete payload.previewUrl;
+    delete payload.banner_preview_url;
     if (typeof payload.image === "string") {
       delete payload.image;
+    }
+    if (typeof payload.banner_image === "string") {
+      delete payload.banner_image;
     }
     if (!payload.has_variants) {
       payload.variants = [];

@@ -734,9 +734,24 @@ export default function TimingAndLocationSettings({
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             {[2, 4, 8].map((sampleKm) => {
-              const baseC = Number(formData.base_delivery_charge) || 0;
-              const baseD = Number(formData.base_delivery_distance) || 1;
-              const perKm = Number(formData.per_km_charge) || 10;
+              const baseC =
+                formData.base_delivery_charge !== undefined &&
+                formData.base_delivery_charge !== null &&
+                String(formData.base_delivery_charge) !== ""
+                  ? Number(formData.base_delivery_charge)
+                  : 0;
+              const baseD =
+                formData.base_delivery_distance !== undefined &&
+                formData.base_delivery_distance !== null &&
+                String(formData.base_delivery_distance) !== ""
+                  ? Number(formData.base_delivery_distance)
+                  : 1;
+              const perKm =
+                formData.per_km_charge !== undefined &&
+                formData.per_km_charge !== null &&
+                String(formData.per_km_charge) !== ""
+                  ? Number(formData.per_km_charge)
+                  : 10;
               const extraD = Math.max(0, sampleKm - baseD);
               const fee = Math.round(baseC + extraD * perKm);
               return (

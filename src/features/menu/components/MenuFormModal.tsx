@@ -2,7 +2,23 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, X, Loader2, Eye, EyeOff, Plus, Trash2, UploadCloud, Edit2, Package } from "lucide-react";
+import { ChevronDown, X, Loader2, Eye, EyeOff, Plus, Trash2, UploadCloud, Edit2, Package, Crop, RotateCcw, Check, ZoomIn, ZoomOut } from "lucide-react";
+import Cropper from "cropperjs";
+import "cropperjs/dist/cropper.css";
+import { toast } from "sonner";
+
+const parseXYPosition = (pos?: string | null): { x: number; y: number } => {
+  if (!pos) return { x: 50, y: 50 };
+  const parts = pos.trim().split(/\s+/);
+  const parseVal = (s?: string) => {
+    const parsed = s ? parseFloat(s) : NaN;
+    return Number.isNaN(parsed) ? 50 : Math.max(0, Math.min(100, Math.round(parsed)));
+  };
+  if (parts.length === 1) {
+    return { x: 50, y: parseVal(parts[0]) };
+  }
+  return { x: parseVal(parts[0]), y: parseVal(parts[1]) };
+};
 
 const MenuFormModal = ({
   formData, setFormData, onClose, onSubmit, editingId,
@@ -10,6 +26,94 @@ const MenuFormModal = ({
 }: any) => {
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
   const [isDragging, setIsDragging] = useState(false);
+  const [isBannerDragging, setIsBannerDragging] = useState(false);
+  const [cropTarget, setCropTarget] = useState<"product" | "banner" | null>(null);
+  const cropImgRef = useRef<HTMLImageElement | null>(null);
+  const cropperRef = useRef<Cropper | null>(null);
+  const bannerFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { x: xPos, y: yPos } = parseXYPosition(formData.image_position);
+  const activePosition = formData.image_position || "50% 50%";
+  const zoomValue = Math.max(0.5, Math.min(2, Number(formData.image_zoom) || 1));
+
+  const { x: bannerXPos, y: bannerYPos } = parseXYPosition(formData.banner_image_position);
+  const activeBannerPosition = formData.banner_image_position || "50% 50%";
+  const bannerZoomValue = Math.max(0.5, Math.min(2, Number(formData.banner_image_zoom) || 1));
+  const effectiveBannerPreview = formData.banner_preview_url || formData.previewUrl;
+
+  useEffect(() => {
+    if (!cropTarget || !cropImgRef.current) return;
+    const instance = new Cropper(cropImgRef.current, {
+      aspectRatio: cropTarget === "banner" ? 16 / 9 : 4 / 3,
+      viewMode: 0,
+      autoCropArea: 1,
+      responsive: true,
+      background: false,
+      guides: true,
+      center: true,
+      zoomable: true,
+      zoomOnWheel: true,
+      wheelZoomRatio: 0.1,
+    });
+    cropperRef.current = instance;
+    return () => {
+      instance.destroy();
+      cropperRef.current = null;
+    };
+  }, [cropTarget]);
+
+  const handleApplyCrop = () => {
+    if (!cropperRef.current || !cropTarget) return;
+    const isBanner = cropTarget === "banner";
+    try {
+      const canvas = cropperRef.current.getCroppedCanvas({
+        width: isBanner ? 1600 : 1200,
+        height: 900,
+        imageSmoothingQuality: "high",
+      });
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            toast.error("Could not generate cropped image.");
+            return;
+          }
+          const croppedFile = new File(
+            [blob],
+            `${isBanner ? "banner" : "dish"}-${Date.now()}.jpg`,
+            { type: "image/jpeg" }
+          );
+          if (isBanner) {
+            setFormData((prev: any) => ({
+              ...prev,
+              banner_image: croppedFile,
+              banner_preview_url: URL.createObjectURL(croppedFile),
+              banner_image_position: "50% 50%",
+              banner_image_zoom: 1,
+            }));
+          } else {
+            setFormData((prev: any) => ({
+              ...prev,
+              image: croppedFile,
+              previewUrl: URL.createObjectURL(croppedFile),
+              image_position: "50% 50%",
+              image_zoom: 1,
+            }));
+          }
+          setCropTarget(null);
+          toast.success(
+            isBanner
+              ? "Banner image cropped to 16:9!"
+              : "Image cropped to 4:3 card ratio!"
+          );
+        },
+        "image/jpeg",
+        0.92
+      );
+    } catch {
+      toast.error("Unable to crop this remote image due to browser CORS. Please upload a local file to crop.");
+      setCropTarget(null);
+    }
+  };
 
   const MAX_CHARS = 150;
   const currentChars = formData.description ? formData.description.length : 0;
@@ -49,6 +153,7 @@ const MenuFormModal = ({
   const labelClass = "text-[9px] font-black text-brand-gold uppercase tracking-widest ml-1 mb-1.5 block";
   
   const sectionOptions = [
+    { label: "All", value: "ALL" },
     { label: "Banner", value: "BANNER" },
     { label: "Combo Menu", value: "COMBO MENU" },
     { label: "Best Seller", value: "BEST SELLER" },
@@ -148,20 +253,46 @@ const MenuFormModal = ({
               {/* Left Side: Images & Dietary */}
               <div className="md:col-span-4 space-y-6 md:sticky md:top-0 h-fit">
                 
-                <div className="space-y-1.5">
-                  <label className={labelClass}>Product Image</label>
+                <div className="space-y-2.5">
+                  <label className={labelClass}>Product Image (4:3 Card Ratio)</label>
                   <div
                     onClick={() => !loading && fileInputRef.current?.click()}
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
-                    className={`relative aspect-square rounded-2xl border border-dashed transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden group ${
+                    className={`relative aspect-[4/3] rounded-2xl border border-dashed transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden group ${
                       isDragging ? "border-brand-gold bg-brand-gold/20 scale-[1.02]" : "border-brand-gold bg-transparent hover:bg-white/5"
                     }`}
                   >
                     {formData.previewUrl ? (
                       <>
-                        <img src={formData.previewUrl} loading="lazy" decoding="async" className="w-full h-full object-cover" alt="Preview" />
+                        <img
+                          src={formData.previewUrl}
+                          loading="lazy"
+                          decoding="async"
+                          style={{
+                            objectPosition: activePosition,
+                            transform: zoomValue !== 1 ? `scale(${zoomValue})` : undefined,
+                            transformOrigin: activePosition,
+                          }}
+                          className="w-full h-full object-cover"
+                          alt="Preview"
+                        />
+
+                        {/* Crop Button (Top Left) */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!loading) setCropTarget("product");
+                          }}
+                          disabled={loading}
+                          className="absolute top-2 left-2 bg-brand-green-dark/90 text-brand-gold border border-brand-gold/60 px-2.5 py-1.5 rounded-full hover:bg-brand-gold hover:text-brand-green-dark transition-colors shadow-lg z-20 flex items-center gap-1 text-[9px] font-black uppercase tracking-wider"
+                          title="Crop Image to 4:3"
+                        >
+                          <Crop size={12} />
+                          <span>Crop 4:3</span>
+                        </button>
                         
                         {/* 🌟 Static Remove Button (Top Right) */}
                         <button
@@ -174,7 +305,7 @@ const MenuFormModal = ({
                           <X size={14} strokeWidth={3} />
                         </button>
 
-                        <div className="absolute inset-0 bg-brand-green-dark/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                        <div className="absolute inset-0 bg-brand-green-dark/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
                            <Edit2 size={24} className="text-brand-gold" />
                         </div>
                       </>
@@ -189,7 +320,451 @@ const MenuFormModal = ({
                     )}
                     <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={(e) => handleImageChange(e, "product")} disabled={loading} />
                   </div>
+
+                  {/* Focal Point (Horizontal + Vertical) & Zoom Control + Live Card Preview */}
+                  {formData.previewUrl && (
+                    <div className="bg-black/20 border border-brand-gold/25 rounded-xl p-3 space-y-3">
+                      {/* Horizontal (Left / Right) */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label htmlFor="focal-x-slider" className="text-[9px] font-black text-brand-gold uppercase tracking-widest">
+                            Horizontal (Left / Right)
+                          </label>
+                          <span className="text-[10px] font-bold text-brand-cream/80 tabular-nums">
+                            X: {xPos}%
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { label: "Left", val: 15 },
+                            { label: "Center", val: 50 },
+                            { label: "Right", val: 85 },
+                          ].map((preset) => {
+                            const isActive = Math.abs(xPos - preset.val) <= 5;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                disabled={loading}
+                                onClick={() =>
+                                  setFormData({ ...formData, image_position: `${preset.val}% ${yPos}%` })
+                                }
+                                className={`py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all border ${
+                                  isActive
+                                    ? "bg-brand-gold text-brand-green-dark border-brand-gold shadow-sm"
+                                    : "bg-transparent text-brand-cream/80 border-brand-gold/30 hover:bg-white/10"
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input
+                          id="focal-x-slider"
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          disabled={loading}
+                          value={xPos}
+                          aria-label="Horizontal image focal point"
+                          aria-valuetext={`${xPos}% from left`}
+                          onChange={(e) =>
+                            setFormData({ ...formData, image_position: `${e.target.value}% ${yPos}%` })
+                          }
+                          className="w-full h-2 cursor-pointer accent-brand-gold focus-visible:outline-2 focus-visible:outline-brand-gold focus-visible:outline-offset-2 rounded-lg"
+                        />
+                      </div>
+
+                      {/* Vertical (Top / Bottom) */}
+                      <div className="pt-1.5 border-t border-brand-gold/15 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label htmlFor="focal-y-slider" className="text-[9px] font-black text-brand-gold uppercase tracking-widest">
+                            Vertical (Top / Bottom)
+                          </label>
+                          <span className="text-[10px] font-bold text-brand-cream/80 tabular-nums">
+                            Y: {yPos}%
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { label: "Top", val: 15 },
+                            { label: "Center", val: 50 },
+                            { label: "Bottom", val: 85 },
+                          ].map((preset) => {
+                            const isActive = Math.abs(yPos - preset.val) <= 5;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                disabled={loading}
+                                onClick={() =>
+                                  setFormData({ ...formData, image_position: `${xPos}% ${preset.val}%` })
+                                }
+                                className={`py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all border ${
+                                  isActive
+                                    ? "bg-brand-gold text-brand-green-dark border-brand-gold shadow-sm"
+                                    : "bg-transparent text-brand-cream/80 border-brand-gold/30 hover:bg-white/10"
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <input
+                          id="focal-y-slider"
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          disabled={loading}
+                          value={yPos}
+                          aria-label="Vertical image focal point"
+                          aria-valuetext={`${yPos}% from top`}
+                          onChange={(e) =>
+                            setFormData({ ...formData, image_position: `${xPos}% ${e.target.value}%` })
+                          }
+                          className="w-full h-2 cursor-pointer accent-brand-gold focus-visible:outline-2 focus-visible:outline-brand-gold focus-visible:outline-offset-2 rounded-lg"
+                        />
+                      </div>
+
+                      {/* Zoom In / Out Controls (0.50x to 2.00x) */}
+                      <div className="pt-1.5 border-t border-brand-gold/15 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label htmlFor="image-zoom-slider" className="text-[9px] font-black text-brand-gold uppercase tracking-widest">
+                            Zoom (Out / In)
+                          </label>
+                          <span className="text-[10px] font-bold text-brand-cream/80 tabular-nums">
+                            {zoomValue.toFixed(2)}x
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={loading || zoomValue <= 0.5}
+                            onClick={() =>
+                              setFormData({ ...formData, image_zoom: Math.max(0.5, Number((zoomValue - 0.1).toFixed(2))) })
+                            }
+                            aria-label="Zoom out"
+                            className="p-1.5 rounded-lg border border-brand-gold/30 text-brand-cream hover:bg-white/10 disabled:opacity-40 transition-colors"
+                          >
+                            <ZoomOut size={13} />
+                          </button>
+                          <input
+                            id="image-zoom-slider"
+                            type="range"
+                            min={0.5}
+                            max={2}
+                            step={0.05}
+                            disabled={loading}
+                            value={zoomValue}
+                            aria-label="Image zoom level"
+                            aria-valuetext={`${zoomValue.toFixed(2)}x`}
+                            onChange={(e) =>
+                              setFormData({ ...formData, image_zoom: Number(e.target.value) })
+                            }
+                            className="flex-1 h-2 cursor-pointer accent-brand-gold focus-visible:outline-2 focus-visible:outline-brand-gold focus-visible:outline-offset-2 rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            disabled={loading || zoomValue >= 2}
+                            onClick={() =>
+                              setFormData({ ...formData, image_zoom: Math.min(2, Number((zoomValue + 0.1).toFixed(2))) })
+                            }
+                            aria-label="Zoom in"
+                            className="p-1.5 rounded-lg border border-brand-gold/30 text-brand-cream hover:bg-white/10 disabled:opacity-40 transition-colors"
+                          >
+                            <ZoomIn size={13} />
+                          </button>
+                          {zoomValue !== 1 && (
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() => setFormData({ ...formData, image_zoom: 1 })}
+                              className="px-2 py-1 rounded-lg border border-brand-gold/30 text-[8px] font-black uppercase text-brand-gold hover:bg-white/10 transition-colors"
+                            >
+                              1x
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-1 border-t border-brand-gold/15">
+                        <p className="text-[8px] font-bold uppercase tracking-widest text-brand-cream/60 mb-1.5">
+                          Live Menu Card Preview
+                        </p>
+                        <div className="rounded-xl overflow-hidden bg-white border border-gray-200 shadow-sm">
+                          <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
+                            <img
+                              src={formData.previewUrl}
+                              alt="Card preview"
+                              style={{
+                                objectPosition: activePosition,
+                                transform: zoomValue !== 1 ? `scale(${zoomValue})` : undefined,
+                                transformOrigin: activePosition,
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-black text-brand-green-dark truncate">
+                              {formData.name || "Dish Name"}
+                            </span>
+                            <span className="text-[8px] font-bold uppercase text-brand-gold shrink-0">
+                              {categories?.find((c: any) => String(c.id) === String(formData.category))?.name || "Category"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
+
+                {/* Dedicated Hero Banner Settings (Only when section === "BANNER") */}
+                {formData.section === "BANNER" && (
+                  <div className="bg-black/25 border border-brand-gold/40 rounded-2xl p-3.5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9px] font-black text-brand-gold uppercase tracking-widest">
+                        Hero Banner Settings
+                      </span>
+                      <span className="text-[8px] font-bold text-brand-cream/60 uppercase">
+                        16:9 Wide Curve
+                      </span>
+                    </div>
+
+                    {/* Optional Separate Banner Image Upload */}
+                    <div
+                      onClick={() => !loading && bannerFileInputRef.current?.click()}
+                      onDragOver={(e) => { e.preventDefault(); setIsBannerDragging(true); }}
+                      onDragLeave={(e) => { e.preventDefault(); setIsBannerDragging(false); }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsBannerDragging(false);
+                        if (loading) return;
+                        const file = e.dataTransfer.files?.[0];
+                        if (file && file.type.startsWith("image/")) {
+                          setFormData({
+                            ...formData,
+                            banner_image: file,
+                            banner_preview_url: URL.createObjectURL(file),
+                            banner_image_position: "50% 50%",
+                            banner_image_zoom: 1,
+                          });
+                        }
+                      }}
+                      className={`relative aspect-video rounded-xl border border-dashed transition-all flex flex-col items-center justify-center cursor-pointer overflow-hidden group ${
+                        isBannerDragging ? "border-brand-gold bg-brand-gold/20" : "border-brand-gold/50 hover:bg-white/5"
+                      }`}
+                    >
+                      {effectiveBannerPreview ? (
+                        <>
+                          <img
+                            src={effectiveBannerPreview}
+                            alt="Banner preview"
+                            style={{
+                              objectPosition: activeBannerPosition,
+                              transform: bannerZoomValue !== 1 ? `scale(${bannerZoomValue})` : undefined,
+                              transformOrigin: activeBannerPosition,
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!loading) setCropTarget("banner");
+                            }}
+                            disabled={loading}
+                            className="absolute top-2 left-2 bg-brand-green-dark/90 text-brand-gold border border-brand-gold/60 px-2 py-1 rounded-full hover:bg-brand-gold hover:text-brand-green-dark transition-colors shadow-lg z-20 flex items-center gap-1 text-[8px] font-black uppercase"
+                          >
+                            <Crop size={11} />
+                            <span>Crop 16:9</span>
+                          </button>
+                          {formData.banner_preview_url && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!loading) {
+                                  setFormData({ ...formData, banner_image: null, banner_preview_url: null });
+                                  if (bannerFileInputRef.current) bannerFileInputRef.current.value = "";
+                                }
+                              }}
+                              disabled={loading}
+                              className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 transition-colors shadow-lg z-20"
+                              title="Remove separate banner photo (fallback to Product Image)"
+                            >
+                              <X size={12} strokeWidth={3} />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <div className="text-center p-3 opacity-80 pointer-events-none">
+                          <UploadCloud size={22} className="mx-auto mb-1 text-brand-gold" />
+                          <p className="text-[9px] font-black uppercase text-brand-gold">Optional Banner Photo</p>
+                          <p className="text-[7px] text-brand-cream/60">Uses Product Image if empty</p>
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        ref={bannerFileInputRef}
+                        className="hidden"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            setFormData({
+                              ...formData,
+                              banner_image: file,
+                              banner_preview_url: URL.createObjectURL(file),
+                              banner_image_position: "50% 50%",
+                              banner_image_zoom: 1,
+                            });
+                          }
+                        }}
+                        disabled={loading}
+                      />
+                    </div>
+
+                    {effectiveBannerPreview && (
+                      <>
+                        {/* Banner Horizontal X */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label htmlFor="banner-x-slider" className="text-[8px] font-black text-brand-gold uppercase tracking-widest">
+                              Banner Horizontal
+                            </label>
+                            <span className="text-[9px] font-bold text-brand-cream/80 tabular-nums">X: {bannerXPos}%</span>
+                          </div>
+                          <input
+                            id="banner-x-slider"
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            disabled={loading}
+                            value={bannerXPos}
+                            onChange={(e) =>
+                              setFormData({ ...formData, banner_image_position: `${e.target.value}% ${bannerYPos}%` })
+                            }
+                            className="w-full h-1.5 cursor-pointer accent-brand-gold rounded-lg"
+                          />
+                        </div>
+
+                        {/* Banner Vertical Y */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label htmlFor="banner-y-slider" className="text-[8px] font-black text-brand-gold uppercase tracking-widest">
+                              Banner Vertical
+                            </label>
+                            <span className="text-[9px] font-bold text-brand-cream/80 tabular-nums">Y: {bannerYPos}%</span>
+                          </div>
+                          <input
+                            id="banner-y-slider"
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            disabled={loading}
+                            value={bannerYPos}
+                            onChange={(e) =>
+                              setFormData({ ...formData, banner_image_position: `${bannerXPos}% ${e.target.value}%` })
+                            }
+                            className="w-full h-1.5 cursor-pointer accent-brand-gold rounded-lg"
+                          />
+                        </div>
+
+                        {/* Banner Zoom */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label htmlFor="banner-zoom-slider" className="text-[8px] font-black text-brand-gold uppercase tracking-widest">
+                              Banner Zoom
+                            </label>
+                            <span className="text-[9px] font-bold text-brand-cream/80 tabular-nums">{bannerZoomValue.toFixed(2)}x</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={loading || bannerZoomValue <= 0.5}
+                              onClick={() =>
+                                setFormData({ ...formData, banner_image_zoom: Math.max(0.5, Number((bannerZoomValue - 0.1).toFixed(2))) })
+                              }
+                              className="p-1 rounded border border-brand-gold/30 text-brand-cream hover:bg-white/10 disabled:opacity-40"
+                            >
+                              <ZoomOut size={11} />
+                            </button>
+                            <input
+                              id="banner-zoom-slider"
+                              type="range"
+                              min={0.5}
+                              max={2}
+                              step={0.05}
+                              disabled={loading}
+                              value={bannerZoomValue}
+                              onChange={(e) =>
+                                setFormData({ ...formData, banner_image_zoom: Number(e.target.value) })
+                              }
+                              className="flex-1 h-1.5 cursor-pointer accent-brand-gold rounded-lg"
+                            />
+                            <button
+                              type="button"
+                              disabled={loading || bannerZoomValue >= 2}
+                              onClick={() =>
+                                setFormData({ ...formData, banner_image_zoom: Math.min(2, Number((bannerZoomValue + 0.1).toFixed(2))) })
+                              }
+                              className="p-1 rounded border border-brand-gold/30 text-brand-cream hover:bg-white/10 disabled:opacity-40"
+                            >
+                              <ZoomIn size={11} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Live Hero Banner Preview */}
+                        <div className="pt-1 border-t border-brand-gold/15">
+                          <p className="text-[8px] font-bold uppercase tracking-widest text-brand-cream/60 mb-1.5">
+                            Live Hero Banner Preview
+                          </p>
+                          <div className="relative h-24 w-full rounded-xl overflow-hidden bg-[#FBF6EC] border border-brand-gold/30 flex items-center">
+                            <div className="w-[48%] pl-2.5 pr-1 z-10">
+                              <p className="text-[6px] font-bold uppercase text-brand-gold truncate">
+                                {categories?.find((c: any) => String(c.id) === String(formData.category))?.name || "CATEGORY"}
+                              </p>
+                              <p className="text-[9px] font-black text-brand-green-dark leading-tight line-clamp-2">
+                                {formData.name || "Dish Name"}
+                              </p>
+                              <span className="inline-block mt-1 bg-brand-green-dark text-white text-[5px] font-bold uppercase px-2 py-0.5 rounded-full">
+                                Order Now
+                              </span>
+                            </div>
+                            <div
+                              className="w-[52%] h-full bg-brand-green-dark overflow-hidden"
+                              style={{
+                                borderTopLeftRadius: "120px",
+                                borderBottomLeftRadius: "120px",
+                                borderLeft: "2px solid var(--brand-gold)",
+                              }}
+                            >
+                              <img
+                                src={effectiveBannerPreview}
+                                alt="Hero banner preview"
+                                style={{
+                                  objectPosition: activeBannerPosition,
+                                  transform: bannerZoomValue !== 1 ? `scale(${bannerZoomValue})` : undefined,
+                                  transformOrigin: activeBannerPosition,
+                                }}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <label className={labelClass}>Dietary Type</label>
@@ -417,6 +992,85 @@ const MenuFormModal = ({
             )}
           </button>
         </div>
+
+        {/* Interactive Cropper.js Overlay */}
+        {cropTarget && (cropTarget === "banner" ? effectiveBannerPreview : formData.previewUrl) && (
+          <div className="absolute inset-0 z-50 bg-brand-green-dark/98 flex flex-col">
+            <div className="px-6 py-4 border-b border-brand-gold/20 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Crop size={18} className="text-brand-gold" />
+                <h3 className="text-sm font-black text-brand-gold uppercase tracking-widest">
+                  {cropTarget === "banner" ? "Crop Banner Image (16:9 Wide)" : "Crop Image (4:3 Menu Card)"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCropTarget(null)}
+                className="p-1.5 hover:bg-white/10 rounded-full text-brand-gold transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 p-4 flex items-center justify-center bg-black/50 overflow-hidden">
+              <div className="w-full h-full max-h-[60vh] flex items-center justify-center">
+                <img
+                  ref={cropImgRef}
+                  src={cropTarget === "banner" ? effectiveBannerPreview : formData.previewUrl}
+                  alt="Crop target"
+                  crossOrigin="anonymous"
+                  className="max-w-full max-h-full block"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-brand-gold/20 flex flex-wrap items-center justify-between gap-3 bg-black/30 shrink-0">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => cropperRef.current?.zoom(-0.15)}
+                  className="px-3.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-brand-cream border border-brand-gold/40 hover:bg-white/10 transition-colors flex items-center gap-1.5"
+                  title="Zoom Out"
+                >
+                  <ZoomOut size={14} />
+                  <span>Zoom Out</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cropperRef.current?.zoom(0.15)}
+                  className="px-3.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-brand-cream border border-brand-gold/40 hover:bg-white/10 transition-colors flex items-center gap-1.5"
+                  title="Zoom In"
+                >
+                  <ZoomIn size={14} />
+                  <span>Zoom In</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cropperRef.current?.reset()}
+                  className="px-3.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-brand-cream border border-brand-gold/40 hover:bg-white/10 transition-colors flex items-center gap-1.5"
+                >
+                  <RotateCcw size={13} />
+                  <span>Reset</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCropTarget(null)}
+                  className="px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-brand-cream border border-brand-gold/40 hover:bg-white/10 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyCrop}
+                  className="px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-brand-gold text-brand-green-dark hover:bg-[#e5c158] transition-colors flex items-center gap-1.5 shadow-lg"
+                >
+                  <Check size={14} strokeWidth={3} />
+                  <span>Apply Crop</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </motion.div>
     </div>
   );

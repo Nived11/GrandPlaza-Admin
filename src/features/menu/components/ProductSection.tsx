@@ -25,6 +25,12 @@ const initialFormState = {
   is_available: true,
   variants: [],
   image: null,
+  image_position: "50% 50%",
+  image_zoom: 1,
+  banner_image: null,
+  banner_preview_url: null,
+  banner_image_position: "50% 50%",
+  banner_image_zoom: 1,
   previewUrl: null,
 };
 
@@ -80,6 +86,12 @@ const ProductSection = () => {
     setFormData({
       ...item,
       packing_charge: item.packing_charge !== undefined && item.packing_charge !== null ? item.packing_charge : "0",
+      image_position: item.image_position || "50% 50%",
+      image_zoom: item.image_zoom !== undefined && item.image_zoom !== null ? Number(item.image_zoom) : 1,
+      banner_image: item.banner_image || null,
+      banner_preview_url: item.banner_image || null,
+      banner_image_position: item.banner_image_position || "50% 50%",
+      banner_image_zoom: item.banner_image_zoom !== undefined && item.banner_image_zoom !== null ? Number(item.banner_image_zoom) : 1,
       previewUrl: item.image || null,
     });
     setEditingId(item.id);
@@ -191,7 +203,7 @@ const ProductSection = () => {
           <Pagination
             page={page}
             totalCount={totalCount}
-            pageSize={20}
+            pageSize={50}
             onPageChange={setPage}
             isLoading={fetching}
             hasNextPage={hasNextPage}

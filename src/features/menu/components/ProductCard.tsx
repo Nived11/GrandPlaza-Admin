@@ -26,7 +26,18 @@ const ProductCard = ({ item, onEdit, onDelete }: any) => {
       {/* Image Area */}
       <div className="relative aspect-[4/3] overflow-hidden bg-brand-cream-soft shrink-0 border-b border-brand-gold/10">
         {item?.image ? (
-          <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          <div className="w-full h-full group-hover:scale-105 transition-transform duration-500">
+            <img
+              src={item.image}
+              alt={item.name}
+              style={{
+                objectPosition: item.image_position || "50% 50%",
+                transform: item.image_zoom && Number(item.image_zoom) !== 1 ? `scale(${item.image_zoom})` : undefined,
+                transformOrigin: item.image_position || "50% 50%",
+              }}
+              className="w-full h-full object-cover"
+            />
+          </div>
         ) : (
           <div className="w-full h-full flex items-center justify-center text-brand-green-dark/20">
             <ImageIcon size={32} />
