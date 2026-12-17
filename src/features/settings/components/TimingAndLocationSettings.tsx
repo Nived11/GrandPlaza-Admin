@@ -57,6 +57,9 @@ export default function TimingAndLocationSettings({
     base_delivery_distance: settings.base_delivery_distance ?? settings.baseDeliveryDistance ?? 1.0,
     per_km_charge: settings.per_km_charge ?? settings.perKmCharge ?? 10,
     free_delivery_threshold: (settings.free_delivery_threshold ?? settings.freeDeliveryThreshold ?? "") as string | number,
+    prep_time_minutes: settings.prep_time_minutes ?? 20,
+    minutes_per_km: settings.minutes_per_km ?? 4,
+    extra_delivery_minutes: settings.extra_delivery_minutes ?? 5,
   });
 
   const [showManualCoords, setShowManualCoords] = useState(false);
@@ -78,6 +81,9 @@ export default function TimingAndLocationSettings({
         base_delivery_distance: settings.base_delivery_distance ?? settings.baseDeliveryDistance ?? prev.base_delivery_distance,
         per_km_charge: settings.per_km_charge ?? settings.perKmCharge ?? prev.per_km_charge,
         free_delivery_threshold: (settings.free_delivery_threshold ?? settings.freeDeliveryThreshold ?? prev.free_delivery_threshold) as string | number,
+        prep_time_minutes: settings.prep_time_minutes ?? prev.prep_time_minutes,
+        minutes_per_km: settings.minutes_per_km ?? prev.minutes_per_km,
+        extra_delivery_minutes: settings.extra_delivery_minutes ?? prev.extra_delivery_minutes,
       }));
     }
   }, [settings]);
@@ -269,6 +275,9 @@ export default function TimingAndLocationSettings({
       baseDeliveryCharge: Number(formData.base_delivery_charge),
       base_delivery_distance: Number(formData.base_delivery_distance),
       baseDeliveryDistance: Number(formData.base_delivery_distance),
+      prep_time_minutes: Math.round(Number(formData.prep_time_minutes) || 0),
+      minutes_per_km: Math.round(Number(formData.minutes_per_km) || 0),
+      extra_delivery_minutes: Math.round(Number(formData.extra_delivery_minutes) || 0),
       per_km_charge: Number(formData.per_km_charge),
       perKmCharge: Number(formData.per_km_charge),
       free_delivery_threshold:
@@ -621,6 +630,76 @@ export default function TimingAndLocationSettings({
                 <span>Save GPS & Delivery Radius</span>
               </>
             )}
+          </button>
+        </div>
+      </div>
+
+      {/* Delivery time shown to customers */}
+      <div className="bg-white rounded-3xl border border-brand-gold/20 p-5 sm:p-7 shadow-sm space-y-6">
+        <div className="border-b border-brand-gold/10 pb-4">
+          <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-brand-green-dark flex items-center gap-2">
+            <Clock size={18} className="text-brand-gold" />
+            <span>Delivery <span className="text-brand-gold">Time</span></span>
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Controls the delivery time customers see at checkout and on order tracking. Raise the cooking time when the kitchen is busy.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { name: "prep_time_minutes" as const, label: "Cooking time (min)", hint: "Order received to food packed", max: 240 },
+            { name: "minutes_per_km" as const, label: "Minutes per KM", hint: "Riding time for 1 KM, with traffic", max: 60 },
+            { name: "extra_delivery_minutes" as const, label: "Extra time (min)", hint: "Pickup, parking, handing over", max: 120 },
+          ].map((field) => (
+            <div key={field.name} className="space-y-1.5">
+              <label htmlFor={field.name} className="block text-[10px] font-black uppercase tracking-wider text-brand-green-dark">
+                {field.label}
+              </label>
+              <input
+                id={field.name}
+                type="number"
+                step="1"
+                min="0"
+                max={field.max}
+                name={field.name}
+                value={formData[field.name]}
+                onChange={handleChange}
+                className="w-full bg-brand-gold/5 border border-brand-gold/30 rounded-xl px-4 py-3 text-xs font-bold text-brand-green-dark outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition-all shadow-xs"
+              />
+              <p className="text-[10px] text-gray-400">{field.hint}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-brand-cream/50 rounded-2xl p-4 border border-brand-gold/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h4 className="text-xs font-black text-brand-green-dark uppercase tracking-tight">Customer will see</h4>
+            <p className="text-[11px] text-gray-600">Cooking + riding + extra time, for a new order</p>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            {[2, 4, 8].map((sampleKm) => (
+              <div key={sampleKm} className="bg-white px-3 py-1.5 rounded-xl border border-brand-gold/30 shadow-xs flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-gray-500">{sampleKm} KM:</span>
+                <span className="text-xs font-black text-brand-green-dark">
+                  {(Number(formData.prep_time_minutes) || 0) +
+                    Math.ceil(sampleKm * (Number(formData.minutes_per_km) || 0)) +
+                    (Number(formData.extra_delivery_minutes) || 0)}{" "}
+                  min
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-brand-green-dark hover:bg-brand-green-dark/90 text-brand-cream border border-brand-gold text-xs font-black uppercase tracking-wider transition-all shadow-md cursor-pointer disabled:opacity-50"
+          >
+            {isSaving ? <Loader2 size={15} className="animate-spin text-brand-gold" /> : <Save size={15} className="text-brand-gold" />}
+            <span>{isSaving ? "Saving..." : "Save Delivery Time"}</span>
           </button>
         </div>
       </div>
