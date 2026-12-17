@@ -22,6 +22,7 @@ import {
 import { loadGoogleMaps } from "@/lib/loadGoogleMaps";
 import { getPusherClient } from "@/lib/pusherClient";
 import axiosInstance from "@/lib/axios";
+import { HOTEL_PIN_URL, RIDER_ICON_URL } from "./fleetMarkers";
 
 interface Rider {
   id: number;
@@ -76,110 +77,26 @@ interface Props {
 // 🏢 Empire Plaza Main Kitchen (Kadavanthra, Kochi, Kerala)
 const RESTAURANT_LOCATION = { lat: 9.967625, lng: 76.304040 };
 
-// 🛵 Real-time Fleet Partner Delivery Scooter SVG Marker
-function getFleetBikeSvg(isBusy: boolean): string {
-  const primaryColor = isBusy ? "#D97706" : "#059669";
-  const badgeText = isBusy ? "BUSY" : "LIVE";
-  const badgeBg = isBusy ? "#F59E0B" : "#10B981";
+// Same look as the customer's order tracking map
+const MAP_STYLES = [
+  { featureType: "administrative", elementType: "geometry", stylers: [{ visibility: "off" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#DCE9F2" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#F7F8FA" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#FFFFFF" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#FDEEC8" }] },
+  { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#F5DF9D" }] },
+  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#78716C" }] },
+];
 
-  const svg = `
-  <svg xmlns="http://www.w3.org/2000/svg" width="60" height="72" viewBox="0 0 60 72">
-    <defs>
-      <filter id="pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#000000" flood-opacity="0.38"/>
-      </filter>
-      <linearGradient id="pin-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#0F3D2E"/>
-        <stop offset="100%" stop-color="#062319"/>
-      </linearGradient>
-    </defs>
-
-    <!-- Pulsing Radar circle under needle tip -->
-    <circle cx="30" cy="64" r="7" fill="${primaryColor}" opacity="0.45">
-      <animate attributeName="r" from="3" to="12" dur="1.4s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" from="0.9" to="0" dur="1.4s" repeatCount="indefinite"/>
-    </circle>
-
-    <!-- Map Pin Teardrop Shape -->
-    <path d="M30 4 C16 4 6 14 6 28 C6 41 26 61 29 64.2 C29.5 64.8 30.5 64.8 31 64.2 C34 61 54 41 54 28 C54 14 44 4 30 4 Z"
-          fill="url(#pin-grad)"
-          stroke="#D4AF37"
-          stroke-width="2.2"
-          filter="url(#pin-shadow)"/>
-
-    <!-- High-Contrast Crisp White Inner Disc -->
-    <circle cx="30" cy="27" r="19" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
-
-    <!-- Delivery Scooter & Rider Graphic -->
-    <g transform="translate(13.5, 13)">
-      <!-- Amber Delivery Thermal Bag/Box -->
-      <rect x="1" y="7" width="9" height="9" rx="1.5" fill="#D97706" stroke="#92400E" stroke-width="0.7"/>
-      <path d="M1 11.5 H10" stroke="#FDE68A" stroke-width="1"/>
-      <circle cx="5.5" cy="9.2" r="1" fill="#FFFFFF"/>
-
-      <!-- Rider Helmet -->
-      <circle cx="17" cy="4" r="4" fill="#0F3D2E" stroke="#D4AF37" stroke-width="0.8"/>
-      <path d="M19 3.5 C20 4.2 20.5 5.5 19.5 6.5 L17.5 6.5" stroke="#38BDF8" stroke-width="1" stroke-linecap="round" fill="none"/>
-
-      <!-- Rider Jacket & Arm -->
-      <path d="M13.5 8 C14.5 7 18 7 19.5 10.5 L16 14 L12 12.5 Z" fill="#0F3D2E"/>
-      <path d="M17 10 L23 11.5" stroke="#0F3D2E" stroke-width="1.8" stroke-linecap="round"/>
-
-      <!-- Handlebar & Mirror -->
-      <path d="M22 9 L24.5 9" stroke="#334155" stroke-width="1.2" stroke-linecap="round"/>
-
-      <!-- Scooter Windshield & Front Cowl -->
-      <path d="M22.5 10.5 L27 13 L25 16.5 L22 15 Z" fill="#059669"/>
-      <!-- Headlight Yellow Glow -->
-      <path d="M27 13.5 L28.8 14.2" stroke="#FACC15" stroke-width="1.8" stroke-linecap="round"/>
-
-      <!-- Scooter Body & Footboard -->
-      <path d="M10 14.5 L15 16 L22 16 L20 19.5 L10 18 Z" fill="#059669"/>
-      <path d="M9.5 17.5 L22.5 17.5" stroke="#047857" stroke-width="1.2" stroke-linecap="round"/>
-
-      <!-- Fenders -->
-      <path d="M3 18 C3 15 9.5 15 9.5 18" stroke="#059669" stroke-width="1.6" fill="none"/>
-      <path d="M20.5 18 C20.5 15 27 15 27 18" stroke="#059669" stroke-width="1.6" fill="none"/>
-
-      <!-- Rear Wheel (Black Tire + White Rim + Gold Hub) -->
-      <circle cx="6.5" cy="19.5" r="4.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.2"/>
-      <circle cx="6.5" cy="19.5" r="2.2" fill="#E2E8F0"/>
-      <circle cx="6.5" cy="19.5" r="0.9" fill="#D4AF37"/>
-
-      <!-- Front Wheel (Black Tire + White Rim + Gold Hub) -->
-      <circle cx="23.5" cy="19.5" r="4.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.2"/>
-      <circle cx="23.5" cy="19.5" r="2.2" fill="#E2E8F0"/>
-      <circle cx="23.5" cy="19.5" r="0.9" fill="#D4AF37"/>
-    </g>
-
-    <!-- Top Status Badge (LIVE / BUSY) -->
-    <rect x="18" y="1" width="24" height="8.5" rx="4.25" fill="${badgeBg}" stroke="#FFFFFF" stroke-width="0.8"/>
-    <text x="30" y="7" font-family="system-ui, -apple-system, sans-serif" font-size="6" font-weight="900" fill="#FFFFFF" text-anchor="middle" letter-spacing="0.5">${badgeText}</text>
-  </svg>
-  `;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.trim())}`;
-}
-
-// 🏢 Empire Plaza Restaurant Marker SVG
-function getRestaurantSvg(): string {
-  const svg = `
-  <svg xmlns="http://www.w3.org/2000/svg" width="54" height="64" viewBox="0 0 54 64">
-    <defs>
-      <filter id="rest-shadow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.45"/>
-      </filter>
-    </defs>
-    <!-- Background Pin -->
-    <path d="M27 2 C15 2 5 12 5 24 C5 37 27 60 27 60 C27 60 49 37 49 24 C49 12 39 2 27 2 Z" fill="#0F3D2E" stroke="#D4AF37" stroke-width="2.5" filter="url(#rest-shadow)"/>
-    <!-- Center Gold Badge -->
-    <circle cx="27" cy="24" r="14" fill="#D4AF37"/>
-    <!-- Cutlery / Chef Symbol -->
-    <g transform="translate(18, 15) scale(0.75)" fill="#0F3D2E">
-      <path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/>
-    </g>
-  </svg>
-  `;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.trim())}`;
+function riderIcon(google: any) {
+  return {
+    url: RIDER_ICON_URL,
+    scaledSize: new google.maps.Size(68, 68),
+    anchor: new google.maps.Point(34, 34),
+  };
 }
 
 // Helper: Haversine distance in KM
@@ -197,18 +114,6 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return R * c;
 }
 
-// Helper: Bearing calculation for bike orientation
-function calculateBearing(fromLat: number, fromLng: number, toLat: number, toLng: number): number {
-  const dLng = ((toLng - fromLng) * Math.PI) / 180;
-  const lat1 = (fromLat * Math.PI) / 180;
-  const lat2 = (toLat * Math.PI) / 180;
-
-  const y = Math.sin(dLng) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
-  const bearing = (Math.atan2(y, x) * 180) / Math.PI;
-  return (bearing + 360) % 360;
-}
-
 export default function LiveFleetMapModal({
   isOpen,
   onClose,
@@ -218,9 +123,11 @@ export default function LiveFleetMapModal({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<{ [key: number]: any }>({});
-  const headingsRef = useRef<{ [key: number]: number }>({});
   const accuraciesRef = useRef<{ [key: number]: number }>({});
   const polylineRef = useRef<any>(null);
+  const casingRef = useRef<any>(null);
+  const glideFramesRef = useRef<WeakMap<any, number>>(new WeakMap());
+  const [mapReady, setMapReady] = useState(0);
   const restaurantMarkerRef = useRef<any>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -273,6 +180,8 @@ export default function LiveFleetMapModal({
     if (!marker || typeof window === "undefined" || !(window as any).google?.maps?.LatLng) return;
     const googleMaps = (window as any).google.maps;
     const startTime = performance.now();
+    const running = glideFramesRef.current.get(marker);
+    if (running) cancelAnimationFrame(running);
 
     function step(currentTime: number) {
       const elapsed = currentTime - startTime;
@@ -285,12 +194,45 @@ export default function LiveFleetMapModal({
       marker.setPosition(new googleMaps.LatLng(curLat, curLng));
 
       if (progress < 1) {
-        requestAnimationFrame(step);
+        glideFramesRef.current.set(marker, requestAnimationFrame(step));
       }
     }
 
-    requestAnimationFrame(step);
+    glideFramesRef.current.set(marker, requestAnimationFrame(step));
   }, []);
+
+  // Coordinates only come from the authenticated API
+  const fetchFleet = useCallback(async () => {
+    const res = await axiosInstance.get(`/accounts/admin/delivery-boys?_t=${Date.now()}`, {
+      headers: { "Cache-Control": "no-cache" },
+    });
+    if (!Array.isArray(res.data)) return;
+    setAllRiders(res.data);
+    const freshCoords: { [key: number]: { lat: number; lng: number } } = {};
+    res.data.forEach((r: Rider) => {
+      if (r.delivery_profile?.gps_accuracy != null) {
+        accuraciesRef.current[r.id] = Number(r.delivery_profile.gps_accuracy);
+      }
+      if (isRiderGpsActive(r)) {
+        freshCoords[r.id] = {
+          lat: Number(r.delivery_profile!.current_latitude),
+          lng: Number(r.delivery_profile!.current_longitude),
+        };
+      }
+    });
+    // Replace directly with fresh coords (drops offline/disabled riders)
+    setLiveRiders(freshCoords);
+  }, []);
+
+  // Several riders ping every few seconds: collapse the pings into one request
+  const pingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refetchSoon = useCallback(() => {
+    if (pingTimerRef.current) return;
+    pingTimerRef.current = setTimeout(() => {
+      pingTimerRef.current = null;
+      fetchFleet().catch(() => {});
+    }, 800);
+  }, [fetchFleet]);
 
   const [roadInfo, setRoadInfo] = useState<{ [key: number]: { distanceText: string; durationText: string } }>({});
   const routingAbortRef = useRef<AbortController | null>(null);
@@ -305,10 +247,11 @@ export default function LiveFleetMapModal({
     if (!map || !google?.maps) return;
 
     if (!riderCoords) {
-      if (polylineRef.current) {
-        polylineRef.current.setMap(null);
-        polylineRef.current = null;
-      }
+      routingAbortRef.current?.abort();
+      polylineRef.current?.setMap(null);
+      polylineRef.current = null;
+      casingRef.current?.setMap(null);
+      casingRef.current = null;
       return;
     }
 
@@ -348,6 +291,8 @@ export default function LiveFleetMapModal({
       }
     }
 
+    if (abortController.signal.aborted) return;
+
     // Graceful fallback to straight line if offline or routing unavailable
     if (!roadPath || roadPath.length === 0) {
       roadPath = [RESTAURANT_LOCATION, riderCoords];
@@ -361,16 +306,12 @@ export default function LiveFleetMapModal({
     }
 
     if (polylineRef.current) {
+      casingRef.current?.setPath(roadPath);
       polylineRef.current.setPath(roadPath);
     } else {
-      polylineRef.current = new google.maps.Polyline({
-        path: roadPath,
-        geodesic: true,
-        strokeColor: "#059669",
-        strokeOpacity: 0.9,
-        strokeWeight: 5,
-        map,
-      });
+      const line = { path: roadPath, geodesic: true, strokeOpacity: 1, map };
+      casingRef.current = new google.maps.Polyline({ ...line, strokeColor: "#FFFFFF", strokeWeight: 8, zIndex: 1 });
+      polylineRef.current = new google.maps.Polyline({ ...line, strokeColor: "#015A41", strokeWeight: 5, zIndex: 2 });
     }
   }, []);
 
@@ -399,12 +340,8 @@ export default function LiveFleetMapModal({
           streetViewControl: false,
           fullscreenControl: true,
           zoomControl: true,
-          styles: [
-            {
-              featureType: "poi.business",
-              stylers: [{ visibility: "off" }],
-            },
-          ],
+          clickableIcons: false,
+          styles: MAP_STYLES,
         });
         mapInstanceRef.current = map;
 
@@ -414,11 +351,11 @@ export default function LiveFleetMapModal({
           map,
           title: "Empire Plaza Kitchen (Main Hub)",
           icon: {
-            url: getRestaurantSvg(),
-            scaledSize: new google.maps.Size(46, 54),
-            anchor: new google.maps.Point(23, 54),
+            url: HOTEL_PIN_URL,
+            scaledSize: new google.maps.Size(60, 84),
+            anchor: new google.maps.Point(30, 69),
           },
-          zIndex: 1000,
+          zIndex: 10,
         });
 
         const restInfoWindow = new google.maps.InfoWindow({
@@ -436,37 +373,6 @@ export default function LiveFleetMapModal({
 
         restaurantMarkerRef.current = restMarker;
 
-        // Create markers for active riders with coordinates
-        allRiders.forEach((rider) => {
-          const coords = liveRiders[rider.id];
-          if (!coords) return;
-
-          const heading = headingsRef.current[rider.id] || 0;
-          const isBusy = Boolean(rider.delivery_profile?.is_busy);
-          const name = [rider.first_name, rider.last_name].filter(Boolean).join(" ") || rider.username;
-
-          const marker = new google.maps.Marker({
-            position: coords,
-            map,
-            title: `${name} (${rider.employee_id || `DB-${rider.id}`})`,
-            icon: {
-              url: getFleetBikeSvg(isBusy),
-              scaledSize: new google.maps.Size(56, 68),
-              anchor: new google.maps.Point(28, 65),
-            },
-            zIndex: 900,
-          });
-
-          marker.addListener("click", () => {
-            setSelectedRiderId(rider.id);
-            map.panTo(coords);
-            map.setZoom(16);
-            updateRoutePolyline(coords, rider.id);
-          });
-
-          markersRef.current[rider.id] = marker;
-        });
-
         // Fit bounds to show Kitchen and active riders
         const activeCoords = Object.values(liveRiders);
         if (activeCoords.length > 0) {
@@ -476,10 +382,7 @@ export default function LiveFleetMapModal({
           map.fitBounds(bounds, { top: 60, bottom: 60, left: 60, right: 60 });
         }
 
-        // Draw initial polyline if rider selected
-        if (targetRiderCoords) {
-          updateRoutePolyline(targetRiderCoords, selectedRiderId);
-        }
+        setMapReady((n) => n + 1);
       })
       .catch((err) => {
         if (!isCancelled) {
@@ -490,6 +393,16 @@ export default function LiveFleetMapModal({
 
     return () => {
       isCancelled = true;
+      // The map's element is unmounted with the modal, so nothing drawn on it can be reused
+      Object.values(markersRef.current).forEach((m: any) => m.setMap(null));
+      markersRef.current = {};
+      routingAbortRef.current?.abort();
+      polylineRef.current?.setMap(null);
+      polylineRef.current = null;
+      casingRef.current?.setMap(null);
+      casingRef.current = null;
+      mapInstanceRef.current = null;
+      setIsLoading(true);
     };
   }, [isOpen]);
 
@@ -514,36 +427,30 @@ export default function LiveFleetMapModal({
       if (!coords) return;
 
       const existingMarker = markersRef.current[rider.id];
-      const isBusy = Boolean(rider.delivery_profile?.is_busy);
-      const heading = headingsRef.current[rider.id] || 0;
       const name = [rider.first_name, rider.last_name].filter(Boolean).join(" ") || rider.username;
 
       if (existingMarker) {
-        // Marker exists: update icon and smoothly glide
-        existingMarker.setIcon({
-          url: getFleetBikeSvg(isBusy),
-          scaledSize: new google.maps.Size(56, 68),
-          anchor: new google.maps.Point(28, 65),
-        });
+        const pos = existingMarker.getPosition();
+        const from = { lat: pos.lat(), lng: pos.lng() };
+        if (Math.abs(from.lat - coords.lat) > 1e-7 || Math.abs(from.lng - coords.lng) > 1e-7) {
+          animateMarkerGlide(existingMarker, from, coords, 1200);
+          if (selectedRiderId === rider.id) map.panTo(coords);
+        }
       } else {
-        // Create new marker
         const newMarker = new google.maps.Marker({
           position: coords,
           map,
           title: `${name} (${rider.employee_id || `DB-${rider.id}`})`,
-          icon: {
-            url: getFleetBikeSvg(isBusy),
-            scaledSize: new google.maps.Size(56, 68),
-            anchor: new google.maps.Point(28, 65),
-          },
-          zIndex: 900,
+          icon: riderIcon(google),
+          zIndex: 30,
+          optimized: false, // keeps the SVG pulse animation running
         });
 
         newMarker.addListener("click", () => {
           setSelectedRiderId(rider.id);
-          map.panTo(coords);
+          const at = newMarker.getPosition();
+          if (at) map.panTo(at);
           map.setZoom(16);
-          updateRoutePolyline(coords, rider.id);
         });
 
         markersRef.current[rider.id] = newMarker;
@@ -556,7 +463,7 @@ export default function LiveFleetMapModal({
     } else {
       updateRoutePolyline(null);
     }
-  }, [liveRiders, allRiders, selectedRiderId, updateRoutePolyline]);
+  }, [mapReady, liveRiders, allRiders, selectedRiderId, animateMarkerGlide, updateRoutePolyline]);
 
   // Real-time Pusher listener for rider GPS broadcasts
   useEffect(() => {
@@ -569,107 +476,19 @@ export default function LiveFleetMapModal({
 
     const handleLocationUpdate = (data: {
       delivery_boy_id: number;
-      latitude?: number | null;
-      longitude?: number | null;
-      accuracy?: number | null;
-      is_on_duty?: boolean;
-      is_busy?: boolean;
       is_gps_active?: boolean;
-      last_seen?: string;
     }) => {
       if (!data.delivery_boy_id) return;
       const riderId = Number(data.delivery_boy_id);
 
-      // If location is lost, disabled, or coordinates are null:
-      if (data.latitude == null || data.longitude == null || data.is_gps_active === false) {
-        delete accuraciesRef.current[riderId];
-        setLiveRiders((prev) => {
-          if (!prev[riderId]) return prev;
-          const next = { ...prev };
-          delete next[riderId];
-          return next;
-        });
-
-        setAllRiders((prev) =>
-          prev.map((r) =>
-            r.id === riderId
-              ? {
-                  ...r,
-                  delivery_profile: {
-                    ...r.delivery_profile,
-                    current_latitude: null,
-                    current_longitude: null,
-                    is_gps_active: false,
-                    is_on_duty: data.is_on_duty !== undefined ? Boolean(data.is_on_duty) : r.delivery_profile?.is_on_duty,
-                  },
-                }
-              : r
-          )
-        );
-
-        if (markersRef.current[riderId]) {
-          markersRef.current[riderId].setMap(null);
-          delete markersRef.current[riderId];
-        }
-
-        if (selectedRiderId === riderId) {
-          updateRoutePolyline(null, riderId);
-        }
+      if (data.is_gps_active === false) {
+        handleLocationLost(data);
         return;
       }
 
-      // Valid live coordinates received:
-      if (data.accuracy != null) {
-        accuraciesRef.current[riderId] = Number(data.accuracy);
-      }
-
-      const newCoords = { lat: Number(data.latitude), lng: Number(data.longitude) };
-      const oldCoords = liveRiders[riderId];
-
-      // Calculate bearing / direction of motion if rider moved
-      if (oldCoords) {
-        const heading = calculateBearing(oldCoords.lat, oldCoords.lng, newCoords.lat, newCoords.lng);
-        headingsRef.current[riderId] = heading;
-      }
-
-      setLiveRiders((prev) => ({
-        ...prev,
-        [riderId]: newCoords,
-      }));
-
-      // Update rider's status and coordinates in allRiders list in real-time
-      setAllRiders((prev) =>
-        prev.map((r) =>
-          r.id === riderId
-            ? {
-                ...r,
-                delivery_profile: {
-                  ...r.delivery_profile,
-                  is_on_duty: data.is_on_duty !== undefined ? Boolean(data.is_on_duty) : true,
-                  is_busy: data.is_busy !== undefined ? Boolean(data.is_busy) : r.delivery_profile?.is_busy,
-                  current_latitude: newCoords.lat,
-                  current_longitude: newCoords.lng,
-                  is_gps_active: true,
-                  last_location_updated_at: data.last_seen || new Date().toISOString(),
-                },
-              }
-            : r
-        )
-      );
-
-      // Smoothly animate existing marker
-      const existingMarker = markersRef.current[riderId];
-      if (existingMarker && oldCoords) {
-        animateMarkerGlide(existingMarker, oldCoords, newCoords, 1200);
-      } else if (existingMarker) {
-        existingMarker.setPosition(newCoords);
-      }
-
-      // If this rider is currently selected, smoothly pan the map
-      if (selectedRiderId === riderId && mapInstanceRef.current) {
-        mapInstanceRef.current.panTo(newCoords);
-        updateRoutePolyline(newCoords, riderId);
-      }
+      // The backend strips coordinates from this public channel, so the message
+      // only means "this rider moved". The position is read from the API.
+      refetchSoon();
     };
 
     const handleLocationLost = (data: { delivery_boy_id: number }) => {
@@ -737,68 +556,24 @@ export default function LiveFleetMapModal({
       channel.unbind("delivery-location-lost", handleLocationLost);
       channel.unbind("delivery-duty-updated", handleDutyUpdate);
     };
-  }, [isOpen, liveRiders, selectedRiderId, animateMarkerGlide, updateRoutePolyline]);
+  }, [isOpen, selectedRiderId, refetchSoon, updateRoutePolyline]);
 
-  // Periodic active polling fallback every 6 seconds while modal is open
+  // Periodic polling fallback while the modal is open
   useEffect(() => {
     if (!isOpen) return;
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const res = await axiosInstance.get(`/accounts/admin/delivery-boys?_t=${Date.now()}`, {
-          headers: { "Cache-Control": "no-cache" }
-        });
-        if (Array.isArray(res.data)) {
-          setAllRiders(res.data);
-          const freshCoords: { [key: number]: { lat: number; lng: number } } = {};
-          res.data.forEach((r: Rider) => {
-            if (r.delivery_profile?.gps_accuracy != null) {
-              accuraciesRef.current[r.id] = Number(r.delivery_profile.gps_accuracy);
-            }
-            if (isRiderGpsActive(r)) {
-              freshCoords[r.id] = {
-                lat: Number(r.delivery_profile!.current_latitude),
-                lng: Number(r.delivery_profile!.current_longitude),
-              };
-            }
-          });
-          // Replace directly with fresh coords (drops offline/disabled riders)
-          setLiveRiders(freshCoords);
-        }
-      } catch (err) {
-        // Silently skip background poll error
-      }
+    fetchFleet().catch(() => {});
+    const pollInterval = setInterval(() => {
+      fetchFleet().catch(() => {});
     }, 6000);
-
     return () => clearInterval(pollInterval);
-  }, [isOpen]);
+  }, [isOpen, fetchFleet]);
 
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
-  // Manual Refresh fleet status from server on demand
   const handleManualRefresh = async () => {
     setIsManualRefreshing(true);
     try {
-      const res = await axiosInstance.get(`/accounts/admin/delivery-boys?_t=${Date.now()}`, {
-        headers: { "Cache-Control": "no-cache" }
-      });
-      if (Array.isArray(res.data)) {
-        setAllRiders(res.data);
-        const freshCoords: { [key: number]: { lat: number; lng: number } } = {};
-        res.data.forEach((r: Rider) => {
-          if (r.delivery_profile?.gps_accuracy != null) {
-            accuraciesRef.current[r.id] = Number(r.delivery_profile.gps_accuracy);
-          }
-          if (isRiderGpsActive(r)) {
-            freshCoords[r.id] = {
-              lat: Number(r.delivery_profile!.current_latitude),
-              lng: Number(r.delivery_profile!.current_longitude),
-            };
-          }
-        });
-        // Replace directly with fresh coords (drops offline/disabled riders)
-        setLiveRiders(freshCoords);
-      }
+      await fetchFleet();
     } catch (err) {
       console.error("Manual refresh error:", err);
     } finally {
@@ -879,7 +654,7 @@ export default function LiveFleetMapModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-5 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-5 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-5xl h-full sm:h-[90vh] bg-white rounded-none sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-0 sm:border border-gray-200">
         
         {/* Header */}
