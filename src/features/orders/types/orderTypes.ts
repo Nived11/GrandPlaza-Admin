@@ -32,6 +32,7 @@ export interface AdminOrder {
   customer_name: string;
   customer_phone: string;
   delivery_address: string;
+  address_change_count?: number;
   special_instructions: string;
   total_price: string;
   status: OrderStatus;

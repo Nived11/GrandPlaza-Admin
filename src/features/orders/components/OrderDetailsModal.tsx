@@ -106,6 +106,11 @@ export default function OrderDetailsModal({
                 <MapPin size={14} className="text-gray-400 shrink-0 mt-0.5" />
                 <span className="leading-snug">{order.delivery_address}</span>
               </div>
+              {(order.address_change_count ?? 0) > 0 && (
+                <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                  Address changed by customer
+                </span>
+              )}
             </div>
 
             {/* Payment & Timestamps */}
