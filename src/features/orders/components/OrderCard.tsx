@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ChefHat,
   Loader2,
+  XCircle,
 } from 'lucide-react';
 import { AdminOrder, OrderStatus, PaymentStatus } from '../types/orderTypes';
 
@@ -359,6 +360,27 @@ export default function OrderCard({
             <ChevronRight size={14} className="shrink-0" />
           </button>
         </div>
+
+        {/* Quick Cancel Button (Kitchen / Ready for Pickup) */}
+        {(isKitchenActive || order.status === 'ready_for_pickup') && (
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={() => {
+              const msg =
+                order.payment_status === 'completed'
+                  ? `Cancel Order #${order.id}?\n\n⚠️ This order is PAID (₹${parseFloat(order.total_price).toFixed(2)}). Please process the refund manually from the Razorpay Dashboard.`
+                  : `Cancel Order #${order.id}?`;
+              if (window.confirm(msg)) {
+                onUpdateStatus(order.id, 'cancelled');
+              }
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-white border border-rose-200 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-rose-600 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-98 disabled:opacity-50"
+          >
+            <XCircle size={13} className="shrink-0" />
+            <span>Cancel Order</span>
+          </button>
+        )}
       </div>
     </div>
   );

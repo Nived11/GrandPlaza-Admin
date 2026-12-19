@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Lock, User, Mail, Phone, MapPin, Truck, Loader2, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { X, Lock, Mail, Phone, MapPin, Truck, Loader2, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface Props {
@@ -80,8 +80,11 @@ export default function DeliveryBoyFormModal({ isOpen, onClose, onSubmit, initia
       return;
     }
     
-    // Clean optional fields
-    const payload = { ...formData };
+    // Clean optional fields & auto-generate username (riders login with phone + password)
+    const payload = {
+      ...formData,
+      username: initialData?.username || `rider_${formData.phone_number}`,
+    };
     if (!payload.email) delete (payload as any).email;
     if (initialData && !payload.password) delete (payload as any).password;
 
@@ -126,22 +129,6 @@ export default function DeliveryBoyFormModal({ isOpen, onClose, onSubmit, initia
 
         <form onSubmit={handleSubmit} className="space-y-3 text-left text-xs font-sans">
           
-          {/* USERNAME */}
-          <div>
-            <label className="font-bold text-brand-gold uppercase tracking-wider block mb-1">Username</label>
-            <div className="relative">
-              <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-gold/70" />
-              <input
-                type="text"
-                required
-                placeholder="kiran_delivery1234"
-                value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                className="w-full pl-10 pr-3 py-2.5 bg-black/40 border border-brand-gold/30 rounded-xl text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold outline-none"
-              />
-            </div>
-          </div>
-
           {/* FIRST & LAST NAME GRID */}
           <div className="grid grid-cols-2 gap-2.5">
             <div>
