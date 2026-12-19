@@ -35,6 +35,8 @@ export interface AdminOrder {
   address_change_count?: number;
   special_instructions: string;
   total_price: string;
+  delivery_fee?: string | null;
+  gst_amount?: string | null;
   status: OrderStatus;
   payment_status: PaymentStatus;
   items: AdminOrderItem[];

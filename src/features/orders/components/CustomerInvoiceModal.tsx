@@ -30,9 +30,10 @@ export default function CustomerInvoiceModal({ order, isOpen, onClose }: Custome
   });
 
   const totalAmount = parseFloat(order.total_price || '0');
-  // Delivery fee is flat ₹30 or 0
-  const deliveryFee = totalAmount > 0 ? 30 : 0;
-  const itemsSubtotal = Math.max(0, totalAmount - deliveryFee);
+  const deliveryFee = parseFloat(order.delivery_fee || '0');
+  const gstAmount = parseFloat(order.gst_amount || '0');
+  // Food amount including packing charges
+  const itemsSubtotal = Math.max(0, totalAmount - deliveryFee - gstAmount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2.5 sm:p-4 print:p-0 print:bg-white print:fixed print:inset-0">
@@ -149,6 +150,18 @@ export default function CustomerInvoiceModal({ order, isOpen, onClose }: Custome
               <span>Items Subtotal:</span>
               <span className="font-semibold text-gray-800">₹{itemsSubtotal.toFixed(2)}</span>
             </div>
+            {gstAmount > 0 && (
+              <>
+                <div className="flex justify-between text-gray-600">
+                  <span>CGST:</span>
+                  <span className="font-semibold text-gray-800">₹{(Math.ceil(gstAmount * 50) / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-gray-600">
+                  <span>SGST:</span>
+                  <span className="font-semibold text-gray-800">₹{(gstAmount - Math.ceil(gstAmount * 50) / 100).toFixed(2)}</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-gray-600">
               <span>Delivery Charges:</span>
               <span className="font-semibold text-gray-800">

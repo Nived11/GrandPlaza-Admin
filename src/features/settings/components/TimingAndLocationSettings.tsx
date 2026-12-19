@@ -57,6 +57,7 @@ export default function TimingAndLocationSettings({
     base_delivery_distance: settings.base_delivery_distance ?? settings.baseDeliveryDistance ?? 1.0,
     per_km_charge: settings.per_km_charge ?? settings.perKmCharge ?? 10,
     free_delivery_threshold: (settings.free_delivery_threshold ?? settings.freeDeliveryThreshold ?? "") as string | number,
+    gst_percent: settings.gst_percent ?? 5,
     prep_time_minutes: settings.prep_time_minutes ?? 20,
     minutes_per_km: settings.minutes_per_km ?? 4,
     extra_delivery_minutes: settings.extra_delivery_minutes ?? 5,
@@ -81,6 +82,7 @@ export default function TimingAndLocationSettings({
         base_delivery_distance: settings.base_delivery_distance ?? settings.baseDeliveryDistance ?? prev.base_delivery_distance,
         per_km_charge: settings.per_km_charge ?? settings.perKmCharge ?? prev.per_km_charge,
         free_delivery_threshold: (settings.free_delivery_threshold ?? settings.freeDeliveryThreshold ?? prev.free_delivery_threshold) as string | number,
+        gst_percent: settings.gst_percent ?? prev.gst_percent,
         prep_time_minutes: settings.prep_time_minutes ?? prev.prep_time_minutes,
         minutes_per_km: settings.minutes_per_km ?? prev.minutes_per_km,
         extra_delivery_minutes: settings.extra_delivery_minutes ?? prev.extra_delivery_minutes,
@@ -275,6 +277,7 @@ export default function TimingAndLocationSettings({
       baseDeliveryCharge: Number(formData.base_delivery_charge),
       base_delivery_distance: Number(formData.base_delivery_distance),
       baseDeliveryDistance: Number(formData.base_delivery_distance),
+      gst_percent: Number(formData.gst_percent) || 0,
       prep_time_minutes: Math.round(Number(formData.prep_time_minutes) || 0),
       minutes_per_km: Math.round(Number(formData.minutes_per_km) || 0),
       extra_delivery_minutes: Math.round(Number(formData.extra_delivery_minutes) || 0),
@@ -797,6 +800,24 @@ export default function TimingAndLocationSettings({
             />
             <p className="text-[10px] text-gray-400">Optional free delivery rule</p>
           </div>
+        </div>
+
+        <div className="space-y-1.5 sm:max-w-xs">
+          <label htmlFor="gst_percent" className="block text-[10px] font-black uppercase tracking-wider text-brand-green-dark">
+            GST on food (%)
+          </label>
+          <input
+            id="gst_percent"
+            type="number"
+            step="0.01"
+            min="0"
+            max="28"
+            name="gst_percent"
+            value={formData.gst_percent}
+            onChange={handleChange}
+            className="w-full bg-brand-gold/5 border border-brand-gold/30 rounded-xl px-4 py-3 text-xs font-bold text-brand-green-dark outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition-all shadow-xs"
+          />
+          <p className="text-[10px] text-gray-400">Added to the bill on food and packing. 0 turns GST off.</p>
         </div>
 
         {/* Live Calculation Preview */}

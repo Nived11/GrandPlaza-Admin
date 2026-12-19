@@ -19,6 +19,7 @@ export interface SiteSettings {
   baseDeliveryDistance?: number | string;
   perKmCharge?: number | string;
   freeDeliveryThreshold?: number | string | null;
+  gst_percent?: number | string;
   prep_time_minutes?: number | string;
   minutes_per_km?: number | string;
   extra_delivery_minutes?: number | string;
