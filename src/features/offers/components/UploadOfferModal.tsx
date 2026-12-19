@@ -21,10 +21,10 @@ export default function UploadOfferModal({
 }: UploadOfferModalProps) {
   const isEditing = Boolean(editingBanner);
 
-  const [title, setTitle] = useState("Up to 40% OFF");
-  const [subtitle, setSubtitle] = useState("Midnight feast on selected items");
-  const [badgeText, setBadgeText] = useState("Late Night Special");
-  const [hideTextOverlay, setHideTextOverlay] = useState(false);
+  const [title, setTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [badgeText, setBadgeText] = useState("");
+  const [hideTextOverlay, setHideTextOverlay] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -45,12 +45,12 @@ export default function UploadOfferModal({
       setPreviewUrl(editingBanner.image || editingBanner.imageUrl || null);
       setSelectedFile(null);
     } else {
-      setTitle("Up to 40% OFF");
-      setSubtitle("Midnight feast on selected items");
-      setBadgeText("Late Night Special");
-      setHideTextOverlay(false);
+      setTitle("");
+      setSubtitle("");
+      setBadgeText("");
+      setHideTextOverlay(true);
       setIsActive(true);
-      setPreviewUrl("https://grandeplaza.com/offers-banner.jpg");
+      setPreviewUrl(null);
       setSelectedFile(null);
     }
   }, [editingBanner, isOpen]);

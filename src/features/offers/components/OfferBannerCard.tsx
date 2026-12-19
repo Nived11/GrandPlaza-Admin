@@ -110,33 +110,35 @@ export default function OfferBannerCard({
 
         {/* Action Controls */}
         <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-          {/* Single-Click Activate Button */}
-          {isActive ? (
-            <div className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-black uppercase tracking-wider shadow-xs">
-              <Check size={14} className="stroke-[3]" />
-              <span>Current Live</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onActivate(banner.id)}
-              disabled={isActivating}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-brand-green-dark hover:bg-brand-green-dark/90 text-brand-cream border border-brand-gold text-xs font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer disabled:opacity-50"
-              title="Activate this poster with 1 click"
-            >
-              {isActivating ? (
-                <>
-                  <Loader2 size={13} className="animate-spin text-brand-gold" />
-                  <span>Switching...</span>
-                </>
-              ) : (
-                <>
-                  <Power size={13} className="text-brand-gold" />
-                  <span>Set Active (1-Click)</span>
-                </>
-              )}
-            </button>
-          )}
+          {/* Carousel Toggle Button */}
+          <button
+            type="button"
+            onClick={() => onActivate(banner.id)}
+            disabled={isActivating}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 ${
+              isActive
+                ? "bg-emerald-50 hover:bg-red-50 border border-emerald-200 hover:border-red-200 text-emerald-700 hover:text-red-600 shadow-xs"
+                : "bg-brand-green-dark hover:bg-brand-green-dark/90 text-brand-cream border border-brand-gold shadow-sm"
+            }`}
+            title={isActive ? "Remove this poster from live carousel" : "Add this poster to live carousel"}
+          >
+            {isActivating ? (
+              <>
+                <Loader2 size={13} className="animate-spin text-brand-gold" />
+                <span>Updating...</span>
+              </>
+            ) : isActive ? (
+              <>
+                <Check size={14} className="stroke-[3]" />
+                <span>Live in Carousel</span>
+              </>
+            ) : (
+              <>
+                <Power size={13} className="text-brand-gold" />
+                <span>Add to Carousel</span>
+              </>
+            )}
+          </button>
 
           {/* Edit Button */}
           <button

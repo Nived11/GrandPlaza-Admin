@@ -55,23 +55,27 @@ export default function OffersMainPage() {
     fetchData();
   }, [fetchData]);
 
-  // 2. Single-Click Activate
+  // 2. Toggle Active in Carousel (allows multiple active posters)
   const handleActivate = async (id: number) => {
     setActivatingId(id);
     try {
-      const res = await activateOfferBannerApi(id, "activate");
-      toast.success(res.message || "Banner activated successfully!");
-      // Update local state: mark this one active, all others inactive
+      const res = await activateOfferBannerApi(id, "toggle");
+      const nowActive = Boolean(res.banner?.is_active ?? res.banner?.isActive);
+      toast.success(res.message || (nowActive ? "Poster added to live carousel!" : "Poster paused from carousel."));
       setBanners((prev) =>
-        prev.map((b) => ({
-          ...b,
-          is_active: b.id === id,
-          isActive: b.id === id,
-        }))
+        prev.map((b) =>
+          b.id === id
+            ? {
+                ...b,
+                is_active: nowActive,
+                isActive: nowActive,
+              }
+            : b
+        )
       );
     } catch (err: any) {
-      console.error("Error activating banner:", err);
-      toast.error(extractErrorMessages(err) || "Failed to activate banner.");
+      console.error("Error toggling banner:", err);
+      toast.error(extractErrorMessages(err) || "Failed to update poster status.");
     } finally {
       setActivatingId(null);
     }
